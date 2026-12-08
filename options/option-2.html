@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>For You – Option 2 (inbox)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<!-- For You feed wireframe (weekly sync 1 Dec 2026): left side only = the prioritization feed.
+     Decisions it follows: one ranked list (Aikido-style feed, first and only thing you see), buckets
+     Act now / Review later / Spare moment, broken rules first then gaps then tuning, every item shows
+     category, asset, criticality and WHY, everything is clickable and leads to an action, no charts,
+     clickable KPI counts are fine, clicking an item opens a drawer with the fix (replaces Notifications),
+     and a healthy "nothing urgent today" state instead of an endless list. Right side left open on purpose. -->
+<style>
+  :root { --ink: #1c1c1c; --mu: #5c5c5c; --line: #e2e2e2; --tile: #e2e2e2; --bg: #f4f4f4; --w: #ffffff; --mid: #8a8a8a; --lt: #c8c8c8; --soft: #efefef; --shadow: 0 1px 2px rgba(0,0,0,.12); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Inter, system-ui, sans-serif; background: var(--bg); color: var(--ink); font-size: 12px; }
+  button { font: inherit; cursor: pointer; background: none; border: none; color: inherit; }
+
+  .screen { display: none; width: 100%; height: 100vh; min-height: 900px; }
+  .screen.on { display: flex; }
+  .side { width: 66px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 0; }
+  .logo { width: 32px; height: 32px; display: grid; place-items: center; font-weight: 700; font-size: 22px; margin-bottom: 8px; }
+  .nav { width: 36px; height: 32px; border-radius: 8px; display: grid; place-items: center; }
+  .nav i { width: 18px; height: 18px; border: 1.6px solid var(--mu); border-radius: 4px; display: block; }
+  .nav.on { background: var(--ink); }
+  .nav.on i { border-color: #fff; }
+  .content { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 20px 20px 0; }
+  .top { height: 64px; flex: none; display: flex; align-items: center; gap: 12px; }
+  .top h1 { font-size: 24px; font-weight: 600; }
+  .sp { flex: 1; }
+  .bell { width: 40px; height: 40px; border-radius: 10px; background: var(--w); border: 1px solid var(--line); display: grid; place-items: center; }
+  .bell i { width: 16px; height: 16px; border: 1.6px solid var(--ink); border-radius: 8px 8px 3px 3px; display: block; }
+  .user { height: 40px; border-radius: 10px; background: var(--w); border: 1px solid var(--line); display: flex; align-items: center; gap: 8px; padding: 0 10px 0 4px; font-size: 14px; font-weight: 500; }
+  .av { width: 28px; height: 28px; border-radius: 50%; background: var(--tile); display: grid; place-items: center; font-size: 10px; font-weight: 600; }
+
+  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .card { background: var(--w); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); min-width: 0; min-height: 0; }
+  .mu { color: var(--mu); }
+
+  /* LEFT: the feed */
+  .feed { display: flex; flex-direction: column; overflow: hidden; }
+  .feed-head { padding: 20px 20px 0; display: flex; flex-direction: column; gap: 16px; }
+  .hello { display: flex; align-items: baseline; gap: 10px; }
+  .hello h2 { font-size: 18px; font-weight: 600; }
+  /* clickable KPI counts: numbers only, no charts */
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .kpi { text-align: left; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; background: var(--w); }
+  .kpi:hover { border-color: var(--ink); }
+  .kpi .n { font-size: 22px; font-weight: 600; }
+  .kpi .l { font-size: 12px; color: var(--mu); display: flex; align-items: center; gap: 6px; }
+  .kpi .l::after { content: '›'; margin-left: auto; font-size: 14px; color: var(--mid); }
+  .kpi.hot .n { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+
+  .tabs-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+  .tab { padding: 10px 2px; margin-right: 14px; font-size: 13px; font-weight: 500; color: var(--mu); border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; align-items: center; gap: 6px; }
+  .tab.on { color: var(--ink); border-bottom-color: var(--ink); }
+  .cnt { min-width: 18px; height: 18px; padding: 0 6px; border-radius: 9px; background: var(--soft); font-size: 11px; display: inline-grid; place-items: center; color: var(--mu); }
+  .tab.on .cnt { background: var(--ink); color: #fff; }
+  .tools { margin-left: auto; display: flex; gap: 6px; padding-bottom: 6px; }
+  .ibtn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); display: grid; place-items: center; }
+  .ibtn i { width: 13px; height: 13px; border: 1.5px solid var(--mu); border-radius: 50%; display: block; }
+  .ibtn.f i { border-radius: 2px; border-width: 1.5px 0; height: 9px; }
+
+  .list { flex: 1; overflow: auto; padding: 0 20px 20px; }
+  .group { padding: 14px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--mid); display: flex; align-items: center; gap: 8px; }
+  .group::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .item { width: 100%; text-align: left; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px 12px; border-radius: 10px; border: 1px solid transparent; }
+  .item + .item { margin-top: 2px; }
+  .item:hover { background: var(--bg); }
+  .item.sel { background: var(--bg); border-color: var(--ink); }
+  .rank { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--line); display: grid; place-items: center; font-size: 11px; font-weight: 600; color: var(--mu); }
+  .main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .t { font-size: 14px; font-weight: 500; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .tag { height: 20px; padding: 0 8px; border-radius: 4px; font-size: 11px; font-weight: 500; display: inline-flex; align-items: center; border: 1px solid var(--line); color: var(--mu); }
+  .tag.dk { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .crit { height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; background: var(--soft); color: var(--ink); }
+  .crit b { font-weight: 700; }
+  .why { font-size: 12px; color: var(--mu); line-height: 18px; }
+  .why b { color: var(--ink); font-weight: 500; }
+  .act { display: flex; align-items: center; gap: 6px; padding-top: 2px; }
+  .btn { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--w); font-size: 12px; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; }
+  .btn.pri { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .more { width: 28px; height: 30px; display: grid; place-items: center; color: var(--mid); font-size: 16px; }
+
+  /* grouped count with a severity bar and a hover breakdown (Aikido, shown by Andrew 1 Dec) */
+  .kpi.grp { position: relative; gap: 6px; }
+  .sev { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; }
+  .sev i { display: block; height: 100%; }
+  .sev .c { background: #1c1c1c; } .sev .h { background: #5c5c5c; } .sev .m { background: #a3a3a3; } .sev .lo { background: #d4d4d4; }
+  .pop { display: none; position: absolute; top: calc(100% + 8px); left: 0; width: 330px; z-index: 20; background: var(--w); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.12); padding: 14px; flex-direction: column; gap: 12px; cursor: default; }
+  .kpi.grp:hover .pop, .kpi.grp.show .pop { display: flex; }
+  .pop h5 { font-size: 13px; font-weight: 600; }
+  .pop .sevs { display: flex; gap: 12px; font-size: 12px; color: var(--mu); }
+  .pop .sevs b { color: var(--ink); font-weight: 600; margin-right: 3px; }
+  .pop .pop-note { font-size: 11px; line-height: 16px; color: var(--mu); background: var(--bg); border-radius: 6px; padding: 8px 10px; }
+  .pop .link { font-size: 11px; }
+  /* path to success: where the user is, so the list never feels endless */
+  .path { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+  .path .lvl { font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .path .msg { font-size: 12px; color: var(--mu); flex: 1; min-width: 0; }
+  .path .msg b { color: var(--ink); font-weight: 500; }
+  .dots { display: flex; align-items: center; gap: 4px; }
+  .dots i { width: 22px; height: 6px; border-radius: 3px; background: var(--lt); display: block; }
+  .dots i.done { background: var(--ink); }
+  .dots i.now { background: repeating-linear-gradient(90deg, var(--ink) 0 6px, var(--lt) 6px 10px); }
+  .others { height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11px; display: inline-flex; align-items: center; background: var(--w); border: 1px dashed var(--lt); color: var(--mu); }
+  /* drawer: before / after MITRE heat map + linked rules */
+  .heat { display: grid; grid-template-columns: 1fr 24px 1fr; gap: 8px; align-items: center; }
+  .heat .lbl { font-size: 11px; color: var(--mu); margin-bottom: 6px; }
+  .hm { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+  .hm i { aspect-ratio: 1; border-radius: 2px; background: #ededed; display: block; }
+  .hm i.a { background: #bdbdbd; } .hm i.b { background: #7a7a7a; } .hm i.c { background: #1c1c1c; }
+  .hm i.new { outline: 2px solid #1c1c1c; outline-offset: 1px; }
+  .heat .arr { text-align: center; color: var(--mid); font-size: 16px; }
+  .linked { display: flex; flex-direction: column; }
+  .linked div { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .linked div:first-child { border-top: none; }
+  .linked .mu { font-size: 12px; }
+  .linked .link { margin-left: auto; }
+  .mode { font-size: 12px; color: var(--mu); margin-top: 2px; }
+  .mode b { color: var(--ink); }
+
+  /* path to success (screen 4): opens from the progress strip or "See the path" */
+  .path { cursor: pointer; }
+  .path:hover { border-color: var(--ink); }
+  .pm-scrim { position: fixed; inset: 0; background: rgba(28,28,28,.3); display: none; z-index: 30; }
+  .pm { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 640px; max-height: 820px; background: var(--w); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.18); display: none; flex-direction: column; z-index: 31; overflow: hidden; }
+  .show-path .pm-scrim { display: block; }
+  .show-path .pm { display: flex; }
+  .pm-head { padding: 22px 24px 16px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--line); }
+  .pm-head .row { display: flex; align-items: center; }
+  .pm-head h3 { font-size: 18px; font-weight: 600; }
+  .pm-modes { display: flex; gap: 6px; margin-top: 6px; }
+  .pm-modes span { height: 24px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line); font-size: 11px; font-weight: 500; display: inline-flex; align-items: center; color: var(--mu); }
+  .pm-modes span.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .pm-body { overflow: auto; padding: 8px 24px 20px; }
+  .lv { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 14px; position: relative; padding: 14px 0; }
+  .lv::before { content: ''; position: absolute; left: 13px; top: 42px; bottom: -14px; width: 2px; background: var(--line); }
+  .lv:last-child::before { display: none; }
+  .lv-dot { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--lt); display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--mid); background: var(--w); position: relative; z-index: 1; }
+  .lv.done .lv-dot { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .lv.now .lv-dot { border-color: var(--ink); color: var(--ink); }
+  .lv-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .lv-top { display: flex; align-items: center; gap: 8px; }
+  .lv-top b { font-size: 14px; font-weight: 600; }
+  .lv.later .lv-top b { color: var(--mu); }
+  .lv-state { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--mu); }
+  .lv.now .lv-state { color: var(--ink); }
+  .lv p { font-size: 12px; color: var(--mu); line-height: 18px; }
+  .lv-bar { height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; }
+  .lv-bar span { display: block; height: 100%; background: var(--ink); }
+  .lv-todo { border: 1px solid var(--line); border-radius: 10px; margin-top: 4px; }
+  .lv-todo div { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 13px; }
+  .lv-todo div:first-child { border-top: none; }
+  .lv-todo .btn { margin-left: auto; height: 28px; }
+  .pm-foot { padding: 14px 24px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+  .pm-foot .mu { font-size: 12px; }
+
+  /* summary line (replaces the 4 count cards) */
+  .sum { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--mu); }
+  .sum b { color: var(--ink); font-weight: 600; }
+  .sum-issues { position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: default; padding: 4px 0; }
+  .sum-issues .sev { width: 72px; }
+  .sum-issues:hover .pop, .sum-issues:focus .pop { display: flex; }
+  .sum-dot { width: 3px; height: 3px; border-radius: 50%; background: var(--lt); display: block; }
+  .sum-link { font-size: 13px; color: var(--mu); text-decoration: underline; text-decoration-color: var(--lt); text-underline-offset: 3px; }
+  .sum-link:hover { text-decoration-color: var(--ink); color: var(--ink); }
+  .solved-head { display: flex; align-items: center; gap: 12px; padding: 14px 0 4px; font-size: 13px; }
+
+  /* number cards are information only (not clickable) */
+  .kpi.static { cursor: default; }
+  .kpi.static:hover, .kpi.grp:hover { border-color: var(--line); }
+  .kpi.grp { cursor: default; }
+  .kpi.static .l::after, .kpi.grp .l::after { content: none; }
+
+  /* ---- cleanup (7 Dec): wireframe sidebar, boxed tabs, calmer list, equal buttons ---- */
+  .side { width: 66px; flex: none; display: block; padding: 0; gap: 0; }
+  .side > svg { display: block; }
+  .nv-work .nv-bg { fill: #0E1220; } .nv-work .nv-ic { stroke: #FAFBFF; }   /* For You = active */
+  .nv-dash .nv-bg { fill: transparent; } .nv-dash .nv-ic { stroke: #5C5C5C; }
+  .feed-head { gap: 20px; padding: 24px 24px 0; }
+  .tabs-row { border-bottom: none; gap: 12px; align-items: center; }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; height: 34px; border: 1px solid var(--line); border-radius: 10px; background: var(--w); }
+  .seg .tab { margin: 0; padding: 0 12px; border: 0; border-radius: 7px; height: 100%; color: var(--mu); font-size: 13px; }
+  .seg .tab.on { background: var(--tile, #e2e2e2); color: var(--ink); }
+  .seg .tab:not(.on) { background: none; }
+  .seg .cnt, .seg .tab.on .cnt { background: none; color: inherit; min-width: 0; padding: 0; font-size: 12px; font-weight: 400; }
+  .tools { padding-bottom: 0; gap: 4px; }
+  .ibtn { width: 34px; height: 34px; border: none; border-radius: 8px; }
+  .ibtn:hover { background: var(--bg); }
+  .list { padding: 8px 24px 24px; }
+  .rank { display: none; }
+  .group { display: none; }
+  .group.calm-h { display: flex; }
+  .item { grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 18px 0; border-radius: 0; border: 0; border-top: 1px solid var(--line); }
+  .list > .item:first-child, .group + .item { border-top: none; }
+  .item:hover { background: none; }
+  .item:hover .t { text-decoration: underline; text-underline-offset: 3px; }
+  .item.sel { background: none; border-color: var(--line); }
+  .item.sel .t { text-decoration: underline; }
+  .main { gap: 4px; }
+  .t { font-size: 14px; font-weight: 500; }
+  /* metadata as one quiet line: Broken rule · AWS console · Criticality 5/5 · +4 others */
+  .meta { gap: 0; font-size: 12px; color: var(--mu); }
+  .meta > span { height: auto; padding: 0; border: 0; border-radius: 0; background: none; color: var(--mu); font-size: 12px; font-weight: 400; }
+  .meta > span + span::before { content: '·'; margin: 0 8px; color: var(--lt); }
+  .meta > .tag.dk { background: none; border: 0; color: var(--ink); font-weight: 500; }
+  .meta .crit b { color: var(--ink); font-weight: 600; }
+  .why { font-size: 12px; color: var(--mid); }
+  .why b { color: var(--mu); font-weight: 500; }
+  .act { gap: 4px; padding: 0; }
+  .act .btn, .item .btn { min-width: 112px; justify-content: center; height: 32px; }
+  .more { width: 32px; height: 32px; border-radius: 8px; }
+
+  /* ---- airy rows (7 Dec): criticality meter | title + asset | type | action, in aligned columns ---- */
+  .list { padding: 4px 24px 24px; }
+  .item.row2 { grid-template-columns: minmax(0, 1fr) 104px 128px 148px; gap: 24px; align-items: center; padding: 22px 8px; }
+  .c-crit { display: inline-flex; align-items: flex-end; gap: 10px; }
+  .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; }
+  .bars i { width: 4px; border-radius: 1px; background: var(--lt); display: block; }
+  .bars i:nth-child(1) { height: 6px; } .bars i:nth-child(2) { height: 8px; } .bars i:nth-child(3) { height: 11px; } .bars i:nth-child(4) { height: 13px; } .bars i:nth-child(5) { height: 16px; }
+  .bars i.on { background: var(--ink); }
+  .c-crit b { font-size: 15px; font-weight: 600; line-height: 16px; }
+  .c-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .c-main .t { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .c-sub { font-size: 13px; color: var(--mid); }
+  .c-type { font-size: 13px; color: var(--mu); }
+  .c-type.br { color: var(--ink); font-weight: 500; }
+  .list-cols + .item { border-top: none; }
+  .list-cols { display: grid; grid-template-columns: minmax(0, 1fr) 104px 128px 148px; gap: 24px; padding: 14px 8px 6px; font-size: 11px; color: var(--mid); text-transform: uppercase; letter-spacing: .04em; }
+
+  /* number cards: same padding, numbers and labels on one line across all 4 (7 Dec) */
+  .kpis { align-items: stretch; }
+  .kpi { padding: 16px 18px; gap: 6px; justify-content: flex-end; min-height: 96px; }
+  .kpi.grp { justify-content: space-between; }
+  .kpi.grp .sev { margin-bottom: 4px; }
+  .kpi .n { line-height: 28px; }
+  .kpi .l { line-height: 18px; }
+
+  /* hover breakdown: two calm sections, 4 aligned columns, room to breathe (7 Dec) */
+  .pop { width: 360px; padding: 20px; gap: 18px; border-radius: 12px; }
+  .ps { display: flex; flex-direction: column; gap: 12px; }
+  .ps-h { display: flex; align-items: baseline; justify-content: space-between; }
+  .ps-h span { font-size: 12px; font-weight: 500; color: var(--mu); }
+  .ps-h b { font-size: 18px; font-weight: 600; color: var(--ink); }
+  .ps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .ps-grid span { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--bg); font-size: 11px; color: var(--mu); }
+  .ps-grid b { font-size: 16px; font-weight: 600; color: var(--ink); }
+  .ps-div { display: block; height: 1px; background: var(--line); }
+
+  /* plain number cards: content centred, so top and bottom space are equal */
+  .kpi.static { justify-content: center; }
+
+  /* more room between the number and its label, card height stays 102px */
+  .kpi .n { margin-bottom: 10px; }   /* 10px + 6px gap = 16px between number and label */
+  .kpi { height: 102px; min-height: 0; }
+  .kpi.static { padding-top: 0; padding-bottom: 0; }
+  .kpi.grp { padding-top: 12px; padding-bottom: 12px; }
+
+  /* drawer, cleaned up (7 Dec): quiet header, aligned blocks, no chips, one link per block */
+  .dz { width: 520px; }
+  .dz-head { padding: 24px 28px 20px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .dz-top { display: flex; align-items: center; }
+  .dz-kind { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mu); }
+  .dz-kind i { width: 3px; height: 3px; border-radius: 50%; background: var(--lt); display: block; }
+  .dz-kind b { color: var(--ink); font-weight: 600; }
+  .dz-head h3 { font-size: 18px; line-height: 26px; font-weight: 600; }
+  .dz-sub { font-size: 13px; color: var(--mid); }
+  .dz-body { flex: 1; overflow: auto; padding: 4px 28px 28px; }
+  .dz-sec { padding: 24px 0; border-top: 1px solid var(--soft); display: flex; flex-direction: column; gap: 12px; }
+  .dz-sec:first-child { border-top: none; }
+  .dz-sec h4 { font-size: 12px; font-weight: 600; color: var(--ink); text-transform: none; letter-spacing: 0; }
+  .dz-sec p { font-size: 13px; line-height: 21px; color: var(--mu); }
+  .dz-sec p code { color: var(--ink); }
+  .dz-sec > .link { align-self: flex-start; font-size: 13px; }
+  .dz-kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); row-gap: 10px; font-size: 13px; }
+  .dz-kv dt { color: var(--mid); }
+  .dz-kv dd { margin: 0; color: var(--ink); display: flex; align-items: baseline; gap: 8px; }
+  .dz-right { margin-left: auto; font-size: 12px; }
+  .dz-steps { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .dz-steps li { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink); }
+  .dz-steps li span { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 11px; font-weight: 600; color: var(--mu); flex: none; }
+  .dz-code { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-family: ui-monospace, monospace; font-size: 12px; line-height: 20px; }
+  .dz-code div { display: flex; gap: 10px; padding: 8px 12px; }
+  .dz-code span { width: 10px; color: var(--mid); flex: none; }
+  .dz-code .del { color: var(--mid); background: var(--bg); text-decoration: line-through; }
+  .dz-code .del span { text-decoration: none; }
+  .dz-code .add { color: var(--ink); border-top: 1px solid var(--line); }
+  .dz-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .dz-stats div { border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .dz-stats b { font-size: 18px; font-weight: 600; }
+  .dz-stats span { font-size: 12px; color: var(--mid); }
+  .dz-links { display: flex; flex-direction: column; }
+  .dz-links > div { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--soft); }
+  .dz-links > div:first-child { border-top: none; padding-top: 0; }
+  .dz-l { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .dz-l b { font-size: 13px; font-weight: 500; }
+  .dz-l span { font-size: 12px; color: var(--mid); }
+  .dz-links .link { font-size: 13px; }
+  .dz-foot { padding: 16px 28px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
+  .dz-foot .btn { height: 36px; min-width: 112px; justify-content: center; }
+  .dz-foot .dz-ghost { border-color: transparent; min-width: 0; color: var(--mu); }
+
+  /* ===== Option 2: inbox split view (list left, selected problem right, no drawer) ===== */
+  .o3 { overflow: hidden; }
+  .o3-wrap { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+  .o3-top { display: flex; align-items: baseline; gap: 24px; padding: 22px 24px 18px; border-bottom: 1px solid var(--line); }
+  .o3-top h2 { font-size: 18px; font-weight: 600; white-space: nowrap; }
+  .o3-nums { margin-left: auto; display: flex; gap: 24px; font-size: 13px; color: var(--mu); white-space: nowrap; }
+  .o3-nums b { color: var(--ink); font-size: 15px; font-weight: 600; margin-right: 4px; }
+  .o3-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 380px minmax(0, 1fr); }
+  .o3-list { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .o3-list-h { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 12px; }
+  .o3-items { flex: 1; overflow: auto; padding: 0 8px 12px; }
+  .o3-item { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 12px; border-radius: 10px; text-align: left; }
+  .o3-item + .o3-item { margin-top: 2px; }
+  .o3-item:hover { background: var(--bg); }
+  .o3-item.on { background: var(--bg); box-shadow: inset 3px 0 0 var(--ink); }
+  .o3-item .t { font-size: 13px; font-weight: 500; line-height: 19px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .o3-item .s { font-size: 12px; color: var(--mid); margin-top: 4px; display: block; }
+  .o3-item .c { font-size: 12px; font-weight: 600; color: var(--ink); align-self: start; padding-top: 1px; }
+  .o3-top { padding-left: max(24px, calc((100% - 1240px) / 2)) !important; padding-right: max(24px, calc((100% - 1240px) / 2)) !important; }
+  .o3-split { width: 100%; max-width: 1240px; margin: 0 auto; }
+  .o3-detail { overflow: auto; padding: 28px 32px; display: flex; flex-direction: column; gap: 24px; }
+  .o3-kind { font-size: 12px; color: var(--mu); display: flex; gap: 8px; align-items: center; }
+  .o3-kind b { color: var(--ink); font-weight: 600; }
+  .o3-kind i { width: 3px; height: 3px; border-radius: 50%; background: var(--lt); display: block; }
+  .o3-detail h3 { font-size: 20px; line-height: 28px; font-weight: 600; margin-top: 8px; }
+  .o3-detail .sub { font-size: 13px; color: var(--mid); margin-top: 6px; }
+  .o3-actions { display: flex; gap: 8px; }
+  .o3-actions .btn { height: 36px; min-width: 112px; justify-content: center; }
+  .o3-actions .ghost { border-color: transparent; min-width: 0; color: var(--mu); margin-left: auto; }
+  .o3-block { display: flex; flex-direction: column; gap: 10px; padding-top: 20px; border-top: 1px solid var(--soft); }
+  .o3-block h4 { font-size: 12px; font-weight: 600; }
+  .o3-block p { font-size: 13px; line-height: 21px; color: var(--mu); }
+  .o3-block p code { color: var(--ink); }
+  .o3-kv { display: grid; grid-template-columns: 110px minmax(0, 1fr); row-gap: 10px; font-size: 13px; }
+  .o3-kv dt { color: var(--mid); } .o3-kv dd { margin: 0; }
+  .o3-code { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-family: ui-monospace, monospace; font-size: 12px; line-height: 20px; }
+  .o3-code div { padding: 8px 12px; display: flex; gap: 10px; }
+  .o3-code .del { background: var(--bg); color: var(--mid); text-decoration: line-through; }
+  .o3-code .add { border-top: 1px solid var(--line); }
+  .o3-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .o3-stats div { border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .o3-stats b { font-size: 18px; font-weight: 600; } .o3-stats span { font-size: 12px; color: var(--mid); }
+
+  /* option 2: the 4 numbers as cards under the greeting */
+  .o3-top { flex-direction: column; align-items: stretch; gap: 18px; padding: 22px 24px 20px; }
+  .o3-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .o3-cards div { height: 92px; border: 1px solid var(--line); border-radius: 10px; padding: 0 18px; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+  .o3-cards b { font-size: 22px; font-weight: 600; line-height: 26px; }
+  .o3-cards span { font-size: 12px; line-height: 16px; color: var(--mu); }
+
+  /* option 2: tabs fill the list width, 3 equal parts (search removed) */
+  .o3-list-h .seg { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .o3-list-h .seg .tab { justify-content: center; padding: 0 6px; white-space: nowrap; gap: 5px; }
+
+
+  /* ===== Option 2 v2: Log Entity layout (head card with 5 stats, tabs, split card) ===== */
+  .body.o2 { display: flex; flex-direction: column; gap: 16px; }
+  .o2-head { flex: none; }
+  .o2-title { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 18px 24px; border-bottom: 1px solid var(--line); }
+  .o2-title h2 { font-size: 18px; font-weight: 600; }
+  .o2-title span { font-size: 12px; color: var(--mid); }
+  .o2-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 18px 0; }
+  .o2-stat { display: flex; align-items: center; gap: 14px; padding: 0 24px; }
+  .o2-stat + .o2-stat { border-left: 1px solid var(--line); }
+  .o2-ico { width: 40px; height: 40px; flex: none; border: 1px solid var(--line); border-radius: 10px; display: grid; place-items: center; background: var(--bg); }
+  .o2-stat span { display: block; font-size: 13px; color: var(--mu); }
+  .o2-stat b { display: block; font-size: 22px; line-height: 28px; font-weight: 600; margin-top: 2px; }
+  .o2-stat b em { font-style: normal; font-size: 12px; font-weight: 500; color: var(--mu); margin-left: 4px; }
+  .o2-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .o2-tools { display: flex; align-items: center; gap: 8px; }
+  .o2-search { width: 300px; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--w); border: 1px solid var(--line); border-radius: 10px; }
+  .o2-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 13px; color: var(--ink); }
+  .o2-search input::placeholder { color: var(--mid); }
+  .o2-search:focus-within { border-color: var(--ink); }
+  .o2-filter { width: 38px; height: 38px; display: grid; place-items: center; background: var(--w); border: 1px solid var(--line); border-radius: 10px; }
+  .o2-tabs { align-self: flex-start; flex: none; height: 38px; }
+  .o2-tabs .tab { padding: 0 16px; gap: 6px; }
+  .body.o2 .o3 { flex: 1; min-height: 0; }
+  .body.o2 .o3-split { max-width: none; margin: 0; grid-template-columns: 480px minmax(0, 1fr); height: 100%; }
+  .body.o2 .o3-items { padding: 0; }
+  /* selection like Log Entity list: full-width rows, dividers, tinted row + bar on the right edge */
+  .body.o2 .o3-item { border-radius: 0; padding: 18px 24px; border-bottom: 1px solid var(--line); margin: 0; }
+  .body.o2 .o3-item + .o3-item { margin-top: 0; }
+  .body.o2 .o3-item.on { background: var(--bg); box-shadow: inset -3px 0 0 var(--ink); }
+
+
+  /* v3: narrower list, compact rows, actions top-right, optional side columns */
+  .body.o2 .o3-split { grid-template-columns: 360px minmax(0, 1fr); }
+  .body.o2 .o3-item { padding: 14px 20px; }
+  .body.o2 .o3-item .t { font-size: 13px; line-height: 18px; }
+  .body.o2 .o3-item .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .o3-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+  .o3-head > div:first-child { min-width: 0; }
+  .o3-head .o3-actions { flex: none; padding-top: 2px; }
+  .o3-head .o3-actions .btn { min-width: 0; padding: 0 16px; }
+  .o3-head .o3-actions .ghost { margin-left: 0; }
+  body.cols-10 .content > *, body.cols-8 .content > * { margin-inline: auto; }
+  body.cols-10 .content > * { width: calc((100% + 24px) * 10 / 12 - 24px); }
+  body.cols-8 .content > * { width: calc((100% + 24px) * 8 / 12 - 24px); }
+  .colsw { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px; background: var(--ink); border-radius: 10px; z-index: 50; }
+  .colsw a { color: #bbb; text-decoration: none; font-size: 12px; padding: 6px 12px; border-radius: 7px; }
+  .colsw a.on { background: #fff; color: var(--ink); }
+
+
+  /* v4: Settings-style white panel, content inset 1 column each side */
+  .o2-panel { flex: 1; min-height: 0; padding: 24px 0 4px; display: flex; }
+  .o2-panel > .body.o2 { flex: none; width: calc((100% + 24px) * 10 / 12 - 24px); margin: 0 auto; }
+  .o2-cards { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .o2-card { height: 112px; border: 1px solid var(--line); border-radius: 12px; padding: 0 20px; display: flex; flex-direction: column; justify-content: center; gap: 12px; background: var(--w); box-shadow: var(--shadow); }
+  .o2-card b { font-size: 24px; line-height: 28px; font-weight: 600; }
+  .o2-card > span:last-child { font-size: 13px; color: var(--mu); }
+  .o2-sev { display: flex; gap: 3px; height: 4px; margin-bottom: -2px; }
+  .o2-sev i { display: block; border-radius: 2px; background: var(--lt); }
+  .o2-sev i:nth-child(1) { background: var(--ink); } .o2-sev i:nth-child(2) { background: #5c5c5c; } .o2-sev i:nth-child(3) { background: #a3a3a3; } .o2-sev i:nth-child(4) { background: #d6d6d6; }
+  .o2-acts { margin-top: 16px; }
+  .o2-acts .btn { min-width: 0; padding: 0 18px; }
+  .o2-acts .ghost { margin-left: 0; }
+
+  /* RIGHT: left open on purpose */
+  .open { border: 1.5px dashed var(--lt); border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: var(--mid); }
+  .open b { color: var(--mu); font-size: 13px; font-weight: 600; }
+
+  /* drawer (screen 2) */
+  .scrim { position: fixed; inset: 0; background: rgba(28,28,28,.25); display: none; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 520px; background: var(--w); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0,0,0,.08); display: none; flex-direction: column; }
+  .show-drawer .scrim { display: block; }
+  .show-drawer .drawer { display: flex; }
+  .d-head { padding: 20px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+  .d-head .row { display: flex; align-items: center; gap: 8px; }
+  .d-head h3 { font-size: 18px; font-weight: 600; line-height: 26px; }
+  .x { margin-left: auto; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; font-size: 16px; color: var(--mu); }
+  .d-body { flex: 1; overflow: auto; padding: 4px 20px 20px; }
+  .sec { padding: 16px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+  .sec:last-child { border-bottom: none; }
+  .sec h4 { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--mid); }
+  .sec p { font-size: 13px; line-height: 20px; }
+  .kv { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px 12px; font-size: 13px; }
+  .kv span:nth-child(odd) { color: var(--mu); }
+  .link { text-decoration: underline; text-underline-offset: 3px; font-weight: 500; font-size: 12px; }
+  .steps { display: flex; flex-direction: column; gap: 8px; counter-reset: s; }
+  .steps li { list-style: none; display: grid; grid-template-columns: 22px 1fr; gap: 8px; font-size: 13px; line-height: 20px; }
+  .steps li::before { counter-increment: s; content: counter(s); width: 20px; height: 20px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; font-size: 11px; font-weight: 600; }
+  .code { font-family: ui-monospace, monospace; font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; line-height: 20px; }
+  .code .del { text-decoration: line-through; color: var(--mid); }
+  .impact { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .impact div { border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+  .impact b { font-size: 16px; font-weight: 600; }
+  .d-foot { padding: 16px 20px; border-top: 1px solid var(--line); display: flex; gap: 8px; }
+  .d-foot .btn { height: 36px; }
+
+  /* healthy state (screen 3) */
+  .calm { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 20px 28px; text-align: center; border-bottom: 1px solid var(--line); margin: 0 20px; }
+  .calm .ok { width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; font-size: 22px; font-weight: 600; }
+  .calm h3 { font-size: 18px; font-weight: 600; }
+  .ladder { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .step { height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid var(--line); font-size: 11px; font-weight: 500; display: inline-flex; align-items: center; color: var(--mu); }
+  .step.done { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .step.now { border-color: var(--ink); color: var(--ink); }
+  .ladder i { width: 14px; height: 1px; background: var(--lt); display: block; }
+
+  /* notes for the client (wireframe only) */
+  .note { position: fixed; width: 230px; background: #fff8c5; border: 1px solid #e6d77a; border-radius: 8px; padding: 10px 12px; font-size: 11px; line-height: 16px; color: #4a4320; box-shadow: var(--shadow); }
+  .note b { display: block; font-size: 11px; margin-bottom: 2px; }
+  .notes-off .note { display: none; }
+
+  /* switcher */
+  .dock { position: fixed; left: 16px; bottom: 16px; display: flex; gap: 4px; padding: 4px; background: var(--w); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,.1); z-index: 50; }
+  .dock button { height: 30px; padding: 0 12px; border-radius: 7px; font-size: 12px; font-weight: 500; color: var(--mu); }
+  .dock button.on { background: var(--ink); color: #fff; }
+  .dock .sep { width: 1px; background: var(--line); margin: 4px 2px; }
+</style>
+</head>
+<body>
+
+<div class="screen on" id="app">
+  <nav class="side"><svg width="66" height="436" viewBox="0 0 66 436" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M48.9392 40.9413C48.8522 40.992 48.3915 41.144 48.2533 41.1845C47.2243 41.4682 46.2414 41.5239 45.2995 41.3972C42.5403 41.0376 40.2008 39.143 38.3579 36.899C37.4723 35.8099 36.6993 34.6346 36.0799 33.5151C35.6192 32.6996 35.1687 31.8435 34.8616 30.9671C34.7745 31.033 34.8718 31.2863 34.8923 31.3673C35.051 31.8739 35.2864 32.4564 35.4912 32.9529C36.0697 34.4118 36.73 35.8403 37.4928 37.2181C38.5422 39.1228 39.7503 40.9413 41.1069 42.6231C40.4005 42.6637 39.6838 42.4661 39.0541 42.1672C37.3341 41.3314 35.998 39.5027 35.0458 37.669C34.6926 37.0104 34.4059 36.357 34.1602 35.744C33.377 33.7634 32.8753 31.6915 32.5784 29.5842C32.5016 29.6247 32.5477 29.8578 32.5579 29.9439C32.5886 30.3694 32.6347 30.8456 32.6859 31.266C32.9623 33.424 33.464 35.5819 34.0425 37.6791C34.063 37.7449 34.0834 37.8159 34.0937 37.8918C34.3906 38.9607 34.6926 40.0194 35.1533 41.0325C33.679 40.146 32.6501 38.8543 31.9897 37.3701C31.145 35.4654 30.8788 33.2517 31.0171 31.19C31.058 30.5365 31.1655 29.878 31.2321 29.2347C31.1553 29.2752 31.1348 29.4474 31.1143 29.5285C30.3772 32.0461 30.3106 34.4269 30.6229 36.904C30.7099 37.5727 30.8174 38.2363 30.9454 38.9151C30.9556 38.9455 30.9761 39.0012 30.9863 39.0417C29.681 37.3144 28.9131 35.1817 28.9131 32.8617C28.9131 29.7615 30.2901 26.9653 32.4863 25.0859C34.7643 28.0899 39.5661 34.2193 40.8714 35.3692C41.2759 35.7288 41.6854 36.0682 42.1 36.4076C43.7484 37.7399 45.3814 38.7783 47.1271 39.8168C47.7055 40.1562 48.3045 40.4956 48.9137 40.8552C48.9444 40.8755 49.0723 40.8654 48.9444 40.9413H48.9392Z" fill="black"/>
+<g opacity="0.6" style="mix-blend-mode:multiply">
+<path d="M48.9392 40.9413C48.8522 40.992 48.3915 41.144 48.2533 41.1845C47.2243 41.4682 46.2414 41.5239 45.2995 41.3972C42.5403 41.0376 40.2008 39.143 38.3579 36.899C37.4723 35.8099 36.6993 34.6346 36.0799 33.5151C35.6192 32.6996 35.1687 31.8435 34.8616 30.9671C34.7745 31.033 34.8718 31.2863 34.8923 31.3673C35.051 31.8739 35.2864 32.4564 35.4912 32.9529C36.0697 34.4118 36.73 35.8403 37.4928 37.2181C38.5422 39.1228 39.7503 40.9413 41.1069 42.6231C40.4005 42.6637 39.6838 42.4661 39.0541 42.1672C37.3341 41.3314 35.998 39.5027 35.0458 37.669C34.6926 37.0104 34.4059 36.357 34.1602 35.744C33.377 33.7634 32.8753 31.6915 32.5784 29.5842C32.5016 29.6247 32.5477 29.8578 32.5579 29.9439C32.5886 30.3694 32.6347 30.8456 32.6859 31.266C32.9623 33.424 33.464 35.5819 34.0425 37.6791C34.063 37.7449 34.0834 37.8159 34.0937 37.8918C34.3906 38.9607 34.6926 40.0194 35.1533 41.0325C33.679 40.146 32.6501 38.8543 31.9897 37.3701C31.145 35.4654 30.8788 33.2517 31.0171 31.19C31.058 30.5365 31.1655 29.878 31.2321 29.2347C31.1553 29.2752 31.1348 29.4474 31.1143 29.5285C30.3772 32.0461 30.3106 34.4269 30.6229 36.904C30.7099 37.5727 30.8174 38.2363 30.9454 38.9151C30.9556 38.9455 30.9761 39.0012 30.9863 39.0417C29.681 37.3144 28.9131 35.1817 28.9131 32.8617C28.9131 29.7615 30.2901 26.9653 32.4863 25.0859C34.7643 28.0899 39.5661 34.2193 40.8714 35.3692C41.2759 35.7288 41.6854 36.0682 42.1 36.4076C43.7484 37.7399 45.3814 38.7783 47.1271 39.8168C47.7055 40.1562 48.3045 40.4956 48.9137 40.8552C48.9444 40.8755 49.0723 40.8654 48.9444 40.9413H48.9392Z" fill="#E2E2E2" fill-opacity="0.5"/>
+</g>
+<path d="M17 14C18.9811 15.1296 20.911 16.3707 22.6618 17.8347C23.7215 18.7161 24.7248 19.6887 25.549 20.793C26.1223 21.568 26.5933 22.4495 26.7878 23.4018C27.0028 24.4858 26.8339 25.6104 26.537 26.6641C26.281 27.5759 25.9432 28.4624 25.5644 29.3286C24.7504 31.213 23.6959 32.9809 22.626 34.7285C20.9878 37.4032 19.2473 40.012 17.3993 42.5448C26.9056 33.0315 36.417 23.5132 45.9233 14H17Z" fill="black"/>
+<g class="nv-work"><path class="nv-bg" d="M17 72C17 69.7909 18.7909 68 21 68H45C47.2091 68 49 69.7909 49 72V96C49 98.2091 47.2091 100 45 100H21C18.7909 100 17 98.2091 17 96V72Z" fill="transparent"/><g transform="translate(25 76) scale(0.6667)" fill="none" class="nv-ic" stroke="#5C5C5C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></g></g>
+<g class="nv-dash" transform="translate(0 46)"><path class="nv-bg" d="M17 72C17 69.7909 18.7909 68 21 68H45C47.2091 68 49 69.7909 49 72V96C49 98.2091 47.2091 100 45 100H21C18.7909 100 17 98.2091 17 96V72Z" fill="#0E1220"/>
+<path d="M30.5 76.5H26.3333C25.8731 76.5 25.5 76.8731 25.5 77.3333V83.1667C25.5 83.6269 25.8731 84 26.3333 84H30.5C30.9602 84 31.3333 83.6269 31.3333 83.1667V77.3333C31.3333 76.8731 30.9602 76.5 30.5 76.5Z" class="nv-ic" stroke="#FAFBFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M39.668 76.5H35.5013C35.0411 76.5 34.668 76.8731 34.668 77.3333V79.8333C34.668 80.2936 35.0411 80.6667 35.5013 80.6667H39.668C40.1282 80.6667 40.5013 80.2936 40.5013 79.8333V77.3333C40.5013 76.8731 40.1282 76.5 39.668 76.5Z" class="nv-ic" stroke="#FAFBFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M39.668 84H35.5013C35.0411 84 34.668 84.3731 34.668 84.8333V90.6667C34.668 91.1269 35.0411 91.5 35.5013 91.5H39.668C40.1282 91.5 40.5013 91.1269 40.5013 90.6667V84.8333C40.5013 84.3731 40.1282 84 39.668 84Z" class="nv-ic" stroke="#FAFBFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M30.5 87.333H26.3333C25.8731 87.333 25.5 87.7061 25.5 88.1663V90.6663C25.5 91.1266 25.8731 91.4997 26.3333 91.4997H30.5C30.9602 91.4997 31.3333 91.1266 31.3333 90.6663V88.1663C31.3333 87.7061 30.9602 87.333 30.5 87.333Z" class="nv-ic" stroke="#FAFBFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(0 46)"><path d="M40.5 123.417H25.5M31.3333 129.25H25.5M31.3333 135.084H25.5M40.5001 135.084L38.9167 133.5M39.6667 131.75C39.6667 133.131 38.5474 134.25 37.1667 134.25C35.786 134.25 34.6667 133.131 34.6667 131.75C34.6667 130.37 35.786 129.25 37.1667 129.25C38.5474 129.25 39.6667 130.37 39.6667 131.75Z" stroke="#5C5C5C" stroke-width="1.39167" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M33.0003 179.084H33.0087M33.0003 172.417V175.75M35.7603 167.417C36.2023 167.417 36.6262 167.593 36.9387 167.905L40.8453 171.812C41.1579 172.124 41.3336 172.548 41.3337 172.99V178.51C41.3336 178.952 41.1579 179.376 40.8453 179.689L36.9387 183.595C36.6262 183.908 36.2023 184.084 35.7603 184.084H30.2403C29.7983 184.084 29.3745 183.908 29.062 183.595L25.1553 179.689C24.8427 179.376 24.6671 178.952 24.667 178.51V172.99C24.6671 172.548 24.8427 172.124 25.1553 171.812L29.062 167.905C29.3745 167.593 29.7983 167.417 30.2403 167.417H35.7603Z" stroke="#5C5C5C" stroke-width="1.39167" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M25.5 216.417H26.3333M25.5 222.25H26.3333M25.5 228.084H26.3333M29.6667 216.417H30.5M29.6667 222.25H30.5M29.6667 228.084H30.5M33.8333 216.417H40.5M33.8333 222.25H40.5M33.8333 228.084H40.5" stroke="#5C5C5C" stroke-width="1.39167" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M29.6663 268.75H29.6747M32.9997 268.75H33.008M36.333 268.75H36.3413M39.6663 269.583C39.6663 273.75 36.7497 275.833 33.283 277.041C33.1015 277.103 32.9043 277.1 32.7247 277.033C29.2497 275.833 26.333 273.75 26.333 269.583V263.75C26.333 263.529 26.4208 263.317 26.5771 263.16C26.7334 263.004 26.9453 262.916 27.1663 262.916C28.833 262.916 30.9163 261.916 32.3663 260.65C32.5429 260.499 32.7675 260.416 32.9997 260.416C33.2319 260.416 33.4565 260.499 33.633 260.65C35.0913 261.925 37.1663 262.916 38.833 262.916C39.054 262.916 39.266 263.004 39.4223 263.16C39.5785 263.317 39.6663 263.529 39.6663 263.75V269.583Z" stroke="#5C5C5C" stroke-width="1.39167" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M31.5571 322.5C31.7034 322.754 31.9138 322.964 32.1671 323.11C32.4205 323.257 32.7079 323.334 33.0004 323.334C33.293 323.334 33.5804 323.257 33.8337 323.11C34.0871 322.964 34.2975 322.754 34.4438 322.5M25.7187 317.772C25.6098 317.891 25.538 318.04 25.5119 318.199C25.4858 318.358 25.5066 318.522 25.5718 318.67C25.6369 318.818 25.7436 318.943 25.8789 319.032C26.0142 319.12 26.1722 319.167 26.3337 319.167H39.667C39.8285 319.167 39.9866 319.12 40.1219 319.032C40.2573 318.944 40.3641 318.818 40.4294 318.671C40.4948 318.523 40.5158 318.36 40.4899 318.2C40.464 318.041 40.3924 317.892 40.2837 317.773C39.1754 316.63 38.0004 315.416 38.0004 311.667C38.0004 310.341 37.4736 309.069 36.5359 308.131C35.5982 307.194 34.3265 306.667 33.0004 306.667C31.6743 306.667 30.4025 307.194 29.4648 308.131C28.5272 309.069 28.0004 310.341 28.0004 311.667C28.0004 315.416 26.8245 316.63 25.7187 317.772Z" stroke="#5C5C5C" stroke-width="1.39167" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M31.0599 354.447C31.1058 353.964 31.3302 353.515 31.6892 353.189C32.0481 352.863 32.5159 352.682 33.0012 352.682C33.4864 352.682 33.9542 352.863 34.3132 353.189C34.6721 353.515 34.8965 353.964 34.9424 354.447C34.97 354.759 35.0724 355.06 35.2409 355.324C35.4093 355.588 35.639 355.808 35.9103 355.964C36.1816 356.121 36.4867 356.21 36.7997 356.223C37.1126 356.237 37.4243 356.175 37.7082 356.043C38.1492 355.843 38.6488 355.814 39.1099 355.962C39.571 356.11 39.9606 356.424 40.2028 356.843C40.4451 357.262 40.5226 357.757 40.4204 358.23C40.3182 358.703 40.0436 359.122 39.6499 359.404C39.3936 359.584 39.1843 359.823 39.0398 360.1C38.8954 360.378 38.8199 360.687 38.8199 361C38.8199 361.313 38.8954 361.622 39.0398 361.9C39.1843 362.177 39.3936 362.416 39.6499 362.596C40.0436 362.878 40.3182 363.297 40.4204 363.77C40.5226 364.243 40.4451 364.738 40.2028 365.157C39.9606 365.576 39.571 365.89 39.1099 366.038C38.6488 366.186 38.1492 366.157 37.7082 365.957C37.4243 365.825 37.1126 365.763 36.7997 365.777C36.4867 365.79 36.1816 365.879 35.9103 366.036C35.639 366.192 35.4093 366.412 35.2409 366.676C35.0724 366.94 34.97 367.241 34.9424 367.553C34.8965 368.036 34.6721 368.485 34.3132 368.811C33.9542 369.138 33.4864 369.318 33.0012 369.318C32.5159 369.318 32.0481 369.138 31.6892 368.811C31.3302 368.485 31.1058 368.036 31.0599 367.553C31.0324 367.241 30.93 366.94 30.7615 366.676C30.5929 366.411 30.3632 366.192 30.0918 366.035C29.8203 365.879 29.5151 365.79 29.2021 365.776C28.889 365.763 28.5772 365.825 28.2932 365.957C27.8523 366.157 27.3527 366.186 26.8916 366.038C26.4305 365.89 26.0409 365.576 25.7986 365.157C25.5564 364.738 25.4788 364.243 25.581 363.77C25.6832 363.297 25.9579 362.878 26.3516 362.596C26.6079 362.416 26.8172 362.177 26.9616 361.9C27.1061 361.622 27.1815 361.313 27.1815 361C27.1815 360.687 27.1061 360.378 26.9616 360.1C26.8172 359.823 26.6079 359.584 26.3516 359.404C25.9585 359.122 25.6843 358.703 25.5823 358.23C25.4804 357.757 25.5579 357.263 25.7999 356.844C26.0419 356.425 26.431 356.111 26.8917 355.963C27.3523 355.815 27.8516 355.843 28.2924 356.043C28.5764 356.175 28.888 356.237 29.201 356.223C29.514 356.21 29.819 356.121 30.0904 355.964C30.3617 355.808 30.5913 355.588 30.7598 355.324C30.9283 355.06 31.0306 354.759 31.0582 354.447M35.5007 361C35.5007 362.381 34.3814 363.5 33.0007 363.5C31.62 363.5 30.5007 362.381 30.5007 361C30.5007 359.62 31.62 358.5 33.0007 358.5C34.3814 358.5 35.5007 359.62 35.5007 361Z" stroke="#5C5C5C" stroke-width="1.39167" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M30.5 860.5V875.5M34.6667 865.5L37.1667 868L34.6667 870.5M27.1667 860.5H38.8333C39.7538 860.5 40.5 861.246 40.5 862.167V873.833C40.5 874.754 39.7538 875.5 38.8333 875.5H27.1667C26.2462 875.5 25.5 874.754 25.5 873.833V862.167C25.5 861.246 26.2462 860.5 27.1667 860.5Z" stroke="#5C5C5C" stroke-width="1.39167" stroke-linecap="round" stroke-linejoin="round"/>
+</g></svg><span class="grow"></span><svg width="66" height="32" viewBox="0 852 66 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M48.9392 40.9413C48.8522 40.992 48.3915 41.144 48.2533 41.1845C47.2243 41.4682 46.2414 41.5239 45.2995 41.3972C42.5403 41.0376 40.2008 39.143 38.3579 36.899C37.4723 35.8099 36.6993 34.6346 36.0799 33.5151C35.6192 32.6996 35.1687 31.8435 34.8616 30.9671C34.7745 31.033 34.8718 31.2863 34.8923 31.3673C35.051 31.8739 35.2864 32.4564 35.4912 32.9529C36.0697 34.4118 36.73 35.8403 37.4928 37.2181C38.5422 39.1228 39.7503 40.9413 41.1069 42.6231C40.4005 42.6637 39.6838 42.4661 39.0541 42.1672C37.3341 41.3314 35.998 39.5027 35.0458 37.669C34.6926 37.0104 34.4059 36.357 34.1602 35.744C33.377 33.7634 32.8753 31.6915 32.5784 29.5842C32.5016 29.6247 32.5477 29.8578 32.5579 29.9439C32.5886 30.3694 32.6347 30.8456 32.6859 31.266C32.9623 33.424 33.464 35.5819 34.0425 37.6791C34.063 37.7449 34.0834 37.8159 34.0937 37.8918C34.3906 38.9607 34.6926 40.0194 35.1533 41.0325C33.679 40.146 32.6501 38.8543 31.9897 37.3701C31.145 35.4654 30.8788 33.2517 31.0171 31.19C31.058 30.5365 31.1655 29.878 31.2321 29.2347C31.1553 29.2752 31.1348 29.4474 31.1143 29.5285C30.3772 32.0461 30.3106 34.4269 30.6229 36.904C30.7099 37.5727 30.8174 38.2363 30.9454 38.9151C30.9556 38.9455 30.9761 39.0012 30.9863 39.0417C29.681 37.3144 28.9131 35.1817 28.9131 32.8617C28.9131 29.7615 30.2901 26.9653 32.4863 25.0859C34.7643 28.0899 39.5661 34.2193 40.8714 35.3692C41.2759 35.7288 41.6854 36.0682 42.1 36.4076C43.7484 37.7399 45.3814 38.7783 47.1271 39.8168C47.7055 40.1562 48.3045 40.4956 48.9137 40.8552C48.9444 40.8755 49.0723 40.8654 48.9444 40.9413H48.9392Z" fill="black"/>
+<g opacity="0.6" style="mix-blend-mode:multiply">
+<path d="M48.9392 40.9413C48.8522 40.992 48.3915 41.144 48.2533 41.1845C47.2243 41.4682 46.2414 41.5239 45.2995 41.3972C42.5403 41.0376 40.2008 39.143 38.3579 36.899C37.4723 35.8099 36.6993 34.6346 36.0799 33.5151C35.6192 32.6996 35.1687 31.8435 34.8616 30.9671C34.7745 31.033 34.8718 31.2863 34.8923 31.3673C35.051 31.8739 35.2864 32.4564 35.4912 32.9529C36.0697 34.4118 36.73 35.8403 37.4928 37.2181C38.5422 39.1228 39.7503 40.9413 41.1069 42.6231C40.4005 42.6637 39.6838 42.4661 39.0541 42.1672C37.3341 41.3314 35.998 39.5027 35.0458 37.669C34.6926 37.0104 34.4059 36.357 34.1602 35.744C33.377 33.7634 32.8753 31.6915 32.5784 29.5842C32.5016 29.6247 32.5477 29.8578 32.5579 29.9439C32.5886 30.3694 32.6347 30.8456 32.6859 31.266C32.9623 33.424 33.464 35.5819 34.0425 37.6791C34.063 37.7449 34.0834 37.8159 34.0937 37.8918C34.3906 38.9607 34.6926 40.0194 35.1533 41.0325C33.679 40.146 32.6501 38.8543 31.9897 37.3701C31.145 35.4654 30.8788 33.2517 31.0171 31.19C31.058 30.5365 31.1655 29.878 31.2321 29.2347C31.1553 29.2752 31.1348 29.4474 31.1143 29.5285C30.3772 32.0461 30.3106 34.4269 30.6229 36.904C30.7099 37.5727 30.8174 38.2363 30.9454 38.9151C30.9556 38.9455 30.9761 39.0012 30.9863 39.0417C29.681 37.3144 28.9131 35.1817 28.9131 32.8617C28.9131 29.7615 30.2901 26.9653 32.4863 25.0859C34.7643 28.0899 39.5661 34.2193 40.8714 35.3692C41.2759 35.7288 41.6854 36.0682 42.1 36.4076C43.7484 37.7399 45.3814 38.7783 47.1271 39.8168C47.7055 40.1562 48.3045 40.4956 48.9137 40.8552C48.9444 40.8755 49.0723 40.8654 48.9444 40.9413H48.9392Z" fill="#E2E2E2" fill-opacity="0.5"/>
+</g>
+<path d="M17 14C18.9811 15.1296 20.911 16.3707 22.6618 17.8347C23.7215 18.7161 24.7248 19.6887 25.549 20.793C26.1223 21.568 26.5933 22.4495 26.7878 23.4018C27.0028 24.4858 26.8339 25.6104 26.537 26.6641C26.281 27.5759 25.9432 28.4624 25.5644 29.3286C24.7504 31.213 23.6959 32.9809 22.626 34.7285C20.9878 37.4032 19.2473 40.012 17.3993 42.5448C26.9056 33.0315 36.417 23.5132 45.9233 14H17Z" fill="black"/>
+<path d="M17 72C17 69.7909 18.7909 68 21 68H45C47.2091 68 49 69.7909 49 72V96C49 98.2091 47.2091 100 45 100H21C18.7909 100 17 98.2091 17 96V72Z" fill="#0E1220"/>
+<path d="M30.5 76.5H26.3333C25.8731 76.5 25.5 76.8731 25.5 77.3333V83.1667C25.5 83.6269 25.8731 84 26.3333 84H30.5C30.9602 84 31.3333 83.6269 31.3333 83.1667V77.3333C31.3333 76.8731 30.9602 76.5 30.5 76.5Z" stroke="#FAFBFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M39.668 76.5H35.5013C35.0411 76.5 34.668 76.8731 34.668 77.3333V79.8333C34.668 80.2936 35.0411 80.6667 35.5013 80.6667H39.668C40.1282 80.6667 40.5013 80.2936 40.5013 79.8333V77.3333C40.5013 76.8731 40.1282 76.5 39.668 76.5Z" stroke="#FAFBFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M39.668 84H35.5013C35.0411 84 34.668 84.3731 34.668 84.8333V90.6667C34.668 91.1269 35.0411 91.5 35.5013 91.5H39.668C40.1282 91.5 40.5013 91.1269 40.5013 90.6667V84.8333C40.5013 84.3731 40.1282 84 39.668 84Z" stroke="#FAFBFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M30.5 87.333H26.3333C25.8731 87.333 25.5 87.7061 25.5 88.1663V90.6663C25.5 91.1266 25.8731 91.4997 26.3333 91.4997H30.5C30.9602 91.4997 31.3333 91.1266 31.3333 90.6663V88.1663C31.3333 87.7061 30.9602 87.333 30.5 87.333Z" stroke="#FAFBFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M40.5 123.417H25.5M31.3333 129.25H25.5M31.3333 135.084H25.5M40.5001 135.084L38.9167 133.5M39.6667 131.75C39.6667 133.131 38.5474 134.25 37.1667 134.25C35.786 134.25 34.6667 133.131 34.6667 131.75C34.6667 130.37 35.786 129.25 37.1667 129.25C38.5474 129.25 39.6667 130.37 39.6667 131.75Z" stroke="#5C5C5C" stroke-width="1.39167" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M33.0003 179.084H33.0087M33.0003 172.417V175.75M35.7603 167.417C36.2023 167.417 36.6262 167.593 36.9387 167.905L40.8453 171.812C41.1579 172.124 41.3336 172.548 41.3337 172.99V178.51C41.3336 178.952 41.1579 179.376 40.8453 179.689L36.9387 183.595C36.6262 183.908 36.2023 184.084 35.7603 184.084H30.2403C29.7983 184.084 29.3745 183.908 29.062 183.595L25.1553 179.689C24.8427 179.376 24.6671 178.952 24.667 178.51V172.99C24.6671 172.548 24.8427 172.124 25.1553 171.812L29.062 167.905C29.3745 167.593 29.7983 167.417 30.2403 167.417H35.7603Z" stroke="#5C5C5C" stroke-width="1.39167" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M25.5 216.417H26.3333M25.5 222.25H26.3333M25.5 228.084H26.3333M29.6667 216.417H30.5M29.6667 222.25H30.5M29.6667 228.084H30.5M33.8333 216.417H40.5M33.8333 222.25H40.5M33.8333 228.084H40.5" stroke="#5C5C5C" stroke-width="1.39167" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M29.6663 268.75H29.6747M32.9997 268.75H33.008M36.333 268.75H36.3413M39.6663 269.583C39.6663 273.75 36.7497 275.833 33.283 277.041C33.1015 277.103 32.9043 277.1 32.7247 277.033C29.2497 275.833 26.333 273.75 26.333 269.583V263.75C26.333 263.529 26.4208 263.317 26.5771 263.16C26.7334 263.004 26.9453 262.916 27.1663 262.916C28.833 262.916 30.9163 261.916 32.3663 260.65C32.5429 260.499 32.7675 260.416 32.9997 260.416C33.2319 260.416 33.4565 260.499 33.633 260.65C35.0913 261.925 37.1663 262.916 38.833 262.916C39.054 262.916 39.266 263.004 39.4223 263.16C39.5785 263.317 39.6663 263.529 39.6663 263.75V269.583Z" stroke="#5C5C5C" stroke-width="1.39167" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M31.5571 322.5C31.7034 322.754 31.9138 322.964 32.1671 323.11C32.4205 323.257 32.7079 323.334 33.0004 323.334C33.293 323.334 33.5804 323.257 33.8337 323.11C34.0871 322.964 34.2975 322.754 34.4438 322.5M25.7187 317.772C25.6098 317.891 25.538 318.04 25.5119 318.199C25.4858 318.358 25.5066 318.522 25.5718 318.67C25.6369 318.818 25.7436 318.943 25.8789 319.032C26.0142 319.12 26.1722 319.167 26.3337 319.167H39.667C39.8285 319.167 39.9866 319.12 40.1219 319.032C40.2573 318.944 40.3641 318.818 40.4294 318.671C40.4948 318.523 40.5158 318.36 40.4899 318.2C40.464 318.041 40.3924 317.892 40.2837 317.773C39.1754 316.63 38.0004 315.416 38.0004 311.667C38.0004 310.341 37.4736 309.069 36.5359 308.131C35.5982 307.194 34.3265 306.667 33.0004 306.667C31.6743 306.667 30.4025 307.194 29.4648 308.131C28.5272 309.069 28.0004 310.341 28.0004 311.667C28.0004 315.416 26.8245 316.63 25.7187 317.772Z" stroke="#5C5C5C" stroke-width="1.39167" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M31.0599 354.447C31.1058 353.964 31.3302 353.515 31.6892 353.189C32.0481 352.863 32.5159 352.682 33.0012 352.682C33.4864 352.682 33.9542 352.863 34.3132 353.189C34.6721 353.515 34.8965 353.964 34.9424 354.447C34.97 354.759 35.0724 355.06 35.2409 355.324C35.4093 355.588 35.639 355.808 35.9103 355.964C36.1816 356.121 36.4867 356.21 36.7997 356.223C37.1126 356.237 37.4243 356.175 37.7082 356.043C38.1492 355.843 38.6488 355.814 39.1099 355.962C39.571 356.11 39.9606 356.424 40.2028 356.843C40.4451 357.262 40.5226 357.757 40.4204 358.23C40.3182 358.703 40.0436 359.122 39.6499 359.404C39.3936 359.584 39.1843 359.823 39.0398 360.1C38.8954 360.378 38.8199 360.687 38.8199 361C38.8199 361.313 38.8954 361.622 39.0398 361.9C39.1843 362.177 39.3936 362.416 39.6499 362.596C40.0436 362.878 40.3182 363.297 40.4204 363.77C40.5226 364.243 40.4451 364.738 40.2028 365.157C39.9606 365.576 39.571 365.89 39.1099 366.038C38.6488 366.186 38.1492 366.157 37.7082 365.957C37.4243 365.825 37.1126 365.763 36.7997 365.777C36.4867 365.79 36.1816 365.879 35.9103 366.036C35.639 366.192 35.4093 366.412 35.2409 366.676C35.0724 366.94 34.97 367.241 34.9424 367.553C34.8965 368.036 34.6721 368.485 34.3132 368.811C33.9542 369.138 33.4864 369.318 33.0012 369.318C32.5159 369.318 32.0481 369.138 31.6892 368.811C31.3302 368.485 31.1058 368.036 31.0599 367.553C31.0324 367.241 30.93 366.94 30.7615 366.676C30.5929 366.411 30.3632 366.192 30.0918 366.035C29.8203 365.879 29.5151 365.79 29.2021 365.776C28.889 365.763 28.5772 365.825 28.2932 365.957C27.8523 366.157 27.3527 366.186 26.8916 366.038C26.4305 365.89 26.0409 365.576 25.7986 365.157C25.5564 364.738 25.4788 364.243 25.581 363.77C25.6832 363.297 25.9579 362.878 26.3516 362.596C26.6079 362.416 26.8172 362.177 26.9616 361.9C27.1061 361.622 27.1815 361.313 27.1815 361C27.1815 360.687 27.1061 360.378 26.9616 360.1C26.8172 359.823 26.6079 359.584 26.3516 359.404C25.9585 359.122 25.6843 358.703 25.5823 358.23C25.4804 357.757 25.5579 357.263 25.7999 356.844C26.0419 356.425 26.431 356.111 26.8917 355.963C27.3523 355.815 27.8516 355.843 28.2924 356.043C28.5764 356.175 28.888 356.237 29.201 356.223C29.514 356.21 29.819 356.121 30.0904 355.964C30.3617 355.808 30.5913 355.588 30.7598 355.324C30.9283 355.06 31.0306 354.759 31.0582 354.447M35.5007 361C35.5007 362.381 34.3814 363.5 33.0007 363.5C31.62 363.5 30.5007 362.381 30.5007 361C30.5007 359.62 31.62 358.5 33.0007 358.5C34.3814 358.5 35.5007 359.62 35.5007 361Z" stroke="#5C5C5C" stroke-width="1.39167" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M30.5 860.5V875.5M34.6667 865.5L37.1667 868L34.6667 870.5M27.1667 860.5H38.8333C39.7538 860.5 40.5 861.246 40.5 862.167V873.833C40.5 874.754 39.7538 875.5 38.8333 875.5H27.1667C26.2462 875.5 25.5 874.754 25.5 873.833V862.167C25.5 861.246 26.2462 860.5 27.1667 860.5Z" stroke="#5C5C5C" stroke-width="1.39167" stroke-linecap="round" stroke-linejoin="round"/>
+</svg></nav>
+
+  <main class="content">
+    <header class="top">
+      <h1>For You</h1>
+      <div class="sp"></div>
+      <div class="bell" aria-label="Notifications"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1c1c1c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
+      <div class="user"><span class="av">JD</span>John Doe</div>
+    </header>
+
+    <div class="o2-panel"><div class="body o2">
+      <!-- 4 stats -->
+      <div class="o2-cards">
+        <div class="o2-card"><span class="o2-sev"><i style="flex:3"></i><i style="flex:4"></i><i style="flex:3"></i><i style="flex:2"></i></span><b>12</b><span>Grouped issues · 3 critical</span></div>
+        <div class="o2-card"><b>7</b><span>Broken rules</span></div>
+        <div class="o2-card"><b>6</b><span>New since yesterday</span></div>
+        <div class="o2-card"><b>9</b><span>Solved this week</span></div>
+      </div>
+
+      <div class="o2-bar">
+        <div class="seg o2-tabs"><button class="tab on" data-o3="now">Act now <span class="cnt">7</span></button><button class="tab" data-o3="later">Review later <span class="cnt">7</span></button><button class="tab" data-o3="spare">Spare <span class="cnt">7</span></button></div>
+        <div class="o2-tools">
+          <label class="o2-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="text" placeholder="Search problems, rules, assets" /></label>
+          <button class="o2-filter" aria-label="Filters"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1c1c1c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18M6 12h12M10 19h4"/></svg></button>
+        </div>
+      </div>
+
+      <!-- list + selected problem -->
+      <section class="card feed o3">
+        <div data-view="feed" class="o3-wrap">
+          <div class="o3-split">
+            <div class="o3-list"><div class="o3-items" role="listbox" aria-label="Problems"></div></div>
+            <div class="o3-detail" aria-live="polite"></div>
+          </div>
+        </div>
+        <div data-view="calm" hidden></div>
+      </section>
+    </div></div>
+  </main>
+</div>
+
+<!-- screen 2: item drawer -->
+<div class="scrim" data-close></div>
+<aside class="drawer dz" aria-label="Item details">
+  <div class="dz-head">
+    <div class="dz-top"><span class="dz-kind">Broken rule <i></i> Criticality <b>5/5</b></span><button class="x" data-close aria-label="Close">✕</button></div>
+    <h3>PN-2201 can miss attacks: a field it needs is missing</h3>
+    <span class="dz-sub">AWS Console Login Without MFA · Panther · since 14 Nov</span>
+  </div>
+  <div class="dz-body">
+    <section class="dz-sec">
+      <h4>What's wrong</h4>
+      <p><code>additionalEventData:MFAUsed</code> is never seen in 26 of 80 log sources, so the rule can't match there.</p>
+      <span class="link">View the 26 sources</span>
+    </section>
+    <section class="dz-sec">
+      <h4>Why it's critical</h4>
+      <dl class="dz-kv">
+        <dt>Asset</dt><dd>AWS console · prod-org</dd>
+        <dt>Criticality</dt><dd>5/5 · internet-facing, admin access <span class="link dz-right">Change</span></dd>
+        <dt>Technique</dt><dd>T1078 Valid Accounts</dd>
+      </dl>
+    </section>
+    <section class="dz-sec">
+      <h4>Fix</h4>
+      <ol class="dz-steps">
+        <li><span>1</span>Use the field the 26 sources do send.</li>
+        <li><span>2</span>Run the 3 unit tests to confirm it still alerts.</li>
+      </ol>
+      <div class="dz-code">
+        <div class="del"><span>−</span>AND additionalEventData:MFAUsed = 'No'</div>
+        <div class="add"><span>+</span>AND mfaAuthenticated = false</div>
+      </div>
+    </section>
+    <section class="dz-sec">
+      <h4>What fixing it changes</h4>
+      <div class="dz-stats">
+        <div><b>+26</b><span>sources covered</span></div>
+        <div><b>+3</b><span>MITRE techniques</span></div>
+        <div><b>7 → 6</b><span>broken rules left</span></div>
+      </div>
+    </section>
+    <section class="dz-sec">
+      <h4>Linked</h4>
+      <div class="dz-links">
+        <div><span class="dz-l"><b>PN-2290 Access Key Rotation Overdue</b><span>Rule · depends on this rule</span></span><span class="link">Open</span></div>
+        <div><span class="dz-l"><b>T1078 Valid Accounts</b><span>Technique · only this rule covers it</span></span><span class="link">Open</span></div>
+        <div><span class="dz-l"><b>26 log sources</b><span>Sources · never send the field</span></span><span class="link">View</span></div>
+      </div>
+    </section>
+  </div>
+  <div class="dz-foot">
+    <button class="btn pri">Apply fix</button>
+    <button class="btn">Open rule</button>
+    <span class="sp"></span>
+    <button class="btn dz-ghost">Snooze</button>
+  </div>
+</aside>
+
+<!-- screen 4: path to success -->
+<div class="pm-scrim" data-close></div>
+<div class="pm" role="dialog" aria-label="Your path">
+  <div class="pm-head">
+    <div class="row"><h3>Your path to a healthy detection program</h3><button class="x" data-close aria-label="Close">✕</button></div>
+    <span class="mu">Finish each level to unlock the next. New threats can add work, so the path never ends at 100%.</span>
+    <div class="pm-modes"><span class="on">Survival</span><span>Optimization</span><span>Blue sky</span></div>
+  </div>
+  <div class="pm-body">
+    <div class="lv done">
+      <span class="lv-dot">✓</span>
+      <div class="lv-main">
+        <div class="lv-top"><b>1 · Know your landscape</b><span class="lv-state">Done · 2 Dec</span></div>
+        <p>All 80 log sources connected and every asset has a criticality score.</p>
+      </div>
+    </div>
+    <div class="lv now">
+      <span class="lv-dot">2</span>
+      <div class="lv-main">
+        <div class="lv-top"><b>2 · Fix broken rules</b><span class="lv-state">You're here · 6 left</span></div>
+        <div class="lv-bar"><span style="width:40%"></span></div>
+        <p>4 of 10 fixed. Rules that look active but can't catch anything are the biggest risk, so they come first.</p>
+        <div class="lv-todo">
+          <div><span class="tag dk">Broken rule</span>PN-2201 can miss attacks<span class="btn pri" data-start>Fix</span></div>
+          <div><span class="tag dk">Broken rule</span>Okta renamed 2 fields <span class="others">+4 others</span><span class="btn pri">Fix 5</span></div>
+        </div>
+        <p>Fixing these 2 clears this level.</p>
+      </div>
+    </div>
+    <div class="lv later">
+      <span class="lv-dot">3</span>
+      <div class="lv-main">
+        <div class="lv-top"><b>3 · Cover critical gaps</b><span class="lv-state">Next · 2 gaps</span></div>
+        <div class="lv-bar"><span style="width:60%"></span></div>
+        <p>3 of 5 critical techniques covered. Next up: T1567 Exfiltration Over Web Service.</p>
+      </div>
+    </div>
+    <div class="lv later">
+      <span class="lv-dot">4</span>
+      <div class="lv-main">
+        <div class="lv-top"><b>4 · Optimize</b><span class="lv-state">Later</span></div>
+        <p>Tune noisy rules and use spare moments to improve. This is where you get time back.</p>
+      </div>
+    </div>
+  </div>
+  <div class="pm-foot">
+    <span class="mu">Level 2 of 4 · about 45 min of work left in this level</span>
+    <span class="sp"></span>
+    <button class="btn" data-close>Close</button>
+    <button class="btn pri" data-start>Start with #1</button>
+  </div>
+</div>
+
+
+<script>
+  const $ = (s, el = document) => el.querySelector(s)
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)]
+  // buckets
+  $$('.tab').forEach((t) => t.addEventListener('click', () => {
+    $$('.tab').forEach((x) => x.classList.toggle('on', x === t))
+    $$('[data-list]').forEach((l) => (l.hidden = l.dataset.list !== t.dataset.b))
+  }))
+  // screens
+  const show = (s) => {
+    $$('.dock button').forEach((b) => b.classList.toggle('on', b.dataset.s === s))
+    $('[data-view="feed"]').hidden = s === 'calm'
+    $('[data-view="calm"]').hidden = s !== 'calm'
+    document.body.classList.toggle('show-drawer', s === 'drawer')
+    document.body.classList.toggle('show-path', s === 'path')
+    $$('.item').forEach((i) => i.classList.toggle('sel', s === 'drawer' && i.hasAttribute('data-open')))
+    { const q = new URLSearchParams(location.search); if (s === 'feed') q.delete('s'); else q.set('s', s); const qs = q.toString(); history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '')) }
+  }
+  // airy rows: criticality meter · title + asset · type · one action ("why" lives in the drawer)
+  $$('.list .item').forEach((it) => {
+    const title = it.querySelector('.t')?.textContent ?? ''
+    const tags = $$('.meta .tag', it).map((x) => x.textContent.trim())
+    const type = tags[0] ?? ''
+    const asset = tags.slice(1).join(' · ')
+    const crit = parseInt(it.querySelector('.crit b')?.textContent ?? '0', 10) || 0
+    const others = it.querySelector('.others')?.textContent ?? ''
+    const btn = it.querySelector('.act .btn, .act .link')?.outerHTML ?? ''
+    const bars = [1, 2, 3, 4, 5].map((n) => `<i class="${n <= crit ? 'on' : ''}"></i>`).join('')
+    it.classList.add('row2')
+    it.innerHTML = `<span class="c-main"><span class="t">${title}</span><span class="c-sub">${[asset, others].filter(Boolean).join(' · ')}</span></span>`
+      + `<span class="c-crit" title="Criticality ${crit} of 5"><b>${crit ? crit + '/5' : ''}</b></span>`
+      + `<span class="c-type ${/broken/i.test(type) ? 'br' : ''}">${type}</span>`
+      + `<span class="act">${btn}<span class="more">⋯</span></span>`
+  })
+  // column labels above each list
+  $$('[data-list]').forEach((l) => {
+    const first = l.querySelector('.item')
+    if (first) first.insertAdjacentHTML('beforebegin', '<div class="list-cols"><span>Problem</span><span>Criticality</span><span>Type</span><span></span></div>')
+  })
+  $$('.dock button').forEach((b) => b.addEventListener('click', () => show(b.dataset.s)))
+  $$('.item').forEach((i) => i.addEventListener('click', () => show('drawer')))
+  $$('[data-path]').forEach((p) => p.addEventListener('click', () => show('path')))
+  const openList = (name) => {
+    $$('.tab').forEach((x) => x.classList.toggle('on', x.dataset.b === name))
+    $$('[data-list]').forEach((l) => (l.hidden = l.dataset.list !== name))
+  }
+  $$('[data-solved]').forEach((b) => b.addEventListener('click', () => openList('solved')))
+  $$('[data-back]').forEach((b) => b.addEventListener('click', () => openList('now')))
+  $$('[data-start]').forEach((b) => b.addEventListener('click', () => show('drawer')))
+  $$('[data-close]').forEach((c) => c.addEventListener('click', () => show('feed')))
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && show('feed'))
+  // ===== Option 2 (inbox): data, list, detail =====
+  const P = (t, sub, c, type, btn, wrong, crit, tech) => ({ t, sub, c, type, btn, wrong, crit, tech })
+  const LISTS = {
+    now: [
+      P('PN-2201 can miss attacks: a field it needs is missing', 'AWS console · prod-org', 5, 'Broken rule', 'Fix', '<code>additionalEventData:MFAUsed</code> is never seen in 26 of 80 log sources, so the rule can\'t match there.', 'Internet-facing, admin access', 'T1078 Valid Accounts'),
+      P('Okta renamed 2 fields: 5 rules still use the old names', 'Okta · workforce · +4 others', 4, 'Broken rule', 'Fix 5', 'Okta renamed <code>actor.alternateId</code> and <code>client.ipAddress</code>. 5 rules still use the old names.', 'Workforce identity, all staff logins', 'T1078 Valid Accounts'),
+      P('No rule covers T1567 Exfiltration Over Web Service', 'S3 · customer-data', 5, 'Gap', 'Create rule', 'No active rule detects data leaving through web services for this bucket.', 'Customer data, internet-facing', 'T1567 Exfiltration Over Web Service'),
+      P('GitHub audit log source has been silent for 14 hours', 'GitHub · org', 4, 'Log source', 'Investigate', 'No events since 22:10 yesterday. 8 rules depend on this source. The access token may have expired.', 'Source code and CI secrets', '8 rules affected'),
+      P('SL-12004 times out on every run', 'Splunk · prod-search', 4, 'Broken rule', 'Fix', 'The search scans all indexes and stops at 60 s, so it never finishes.', 'Production search, VPN logins', 'T1110 Brute Force'),
+      P('PN-2219 was edited outside Rilevera', 'Panther · prod', 4, 'Change', 'Review', 'svc-deploy changed the query directly in Panther 4 hours ago. Keep or revert it.', 'Production cloud accounts', 'T1078 Valid Accounts'),
+      P('CrowdStrike events stopped arriving 3 hours ago', 'CrowdStrike · endpoints', 5, 'Log source', 'Investigate', 'No events since 09:12. 11 rules depend on this source. The API key may have been rotated.', 'All company endpoints', '11 rules affected'),
+    ],
+    later: [
+      P('SL-13140 is noisy: 40% false positives', 'Salesforce · prod', 3, 'Tuning', 'Tune', '212 alerts last week, most closed as benign.', 'Customer CRM', 'T1098 Account Manipulation'),
+      P('PN-2088 has a failing unit test', 'AWS · security', 3, 'Tests', 'Fix', 'The log now sends <code>source.ip</code>, the test expects <code>src_ip</code>.', 'Security account', 'T1078 Valid Accounts'),
+      P('SPL-4410 has matched no events in 30 days', 'Splunk · prod', 3, 'Tuning', 'Review', 'Zero hits in 30 days. The index name may be wrong.', 'Windows servers', 'T1059 Command Line'),
+      P('Firewall logs doubled overnight', 'Palo Alto · edge-02', 3, 'Log source', 'Investigate', '2.1× the usual volume since 02:00.', 'Network edge', '4 rules affected'),
+      P('Azure AD sign-ins dropped 30%', 'Azure AD · tenant', 3, 'Log source', 'Investigate', 'Lower volume than usual since yesterday.', 'Workforce identity', '6 rules affected'),
+      P('SL-11502 and PN-2140 alert on the same events', 'Sumo Logic · prod', 3, 'Tuning', 'Merge', 'Both rules fire on the same brute-force events.', 'VPN gateway', 'T1110 Brute Force'),
+      P('SL-12871 alerts arrive 45 min after the event', 'Sumo Logic · prod', 3, 'Tuning', 'Tune', 'The search runs every hour with a 45-minute delay, so the team hears about it late.', 'Privileged accounts', 'T1068 Privilege Escalation'),
+    ],
+    spare: [
+      P('SL-12230 scans 1.8 TB per run', 'Sumo Logic · prod', 2, 'Improve', 'Optimize', 'Narrowing the time range would cut cost by about 70%.', 'Cost', '—'),
+      P('SPL-4502 has no runbook', 'Splunk · prod', 2, 'Improve', 'Add runbook', 'Analysts have no response steps for this alert.', 'Response time', '—'),
+      P('Duplicate rules for T1110 Brute Force', 'Sumo Logic · prod', 2, 'Improve', 'Merge', 'Two rules cover the same technique.', 'Noise', 'T1110 Brute Force'),
+      P('SL-10877 uses a deprecated operator', 'Sumo Logic · prod', 2, 'Improve', 'Update', '"parse regex multi" is removed on 1 Dec.', 'Future breakage', '—'),
+      P('4 rules have no owner', 'Team', 2, 'Improve', 'Assign', 'm.khan left the team.', 'Accountability', '—'),
+      P('PN-2207 has no unit tests', 'Panther · prod', 2, 'Improve', 'Add test', 'A test can be generated from a recent event.', 'Quality', '—'),
+      P('3 rules have no MITRE mapping', 'Coverage', 2, 'Improve', 'Map', 'They don\'t count towards coverage.', 'Coverage', '—'),
+    ],
+  }
+  let cur = 'now', sel = 0
+  const detail = (p) => `
+    <div><span class="o3-kind">${p.type} <i></i> Criticality <b>${p.c}/5</b></span>
+    <h3>${p.t}</h3><div class="sub">${p.sub}</div>
+    <div class="o3-actions o2-acts"><button class="btn pri">${p.btn}</button><button class="btn">Open rule</button><button class="btn ghost">Snooze</button></div></div>
+    <section class="o3-block"><h4>What's wrong</h4><p>${p.wrong}</p></section>
+    <section class="o3-block"><h4>Why it's critical</h4><dl class="o3-kv"><dt>Asset</dt><dd>${p.sub}</dd><dt>Criticality</dt><dd>${p.c}/5 · ${p.crit}</dd><dt>Technique</dt><dd>${p.tech}</dd></dl></section>
+    ${cur === 'now' && sel === 0 ? `<section class="o3-block"><h4>What fixing it changes</h4><div class="o3-stats"><div><b>+26</b><span>sources covered</span></div><div><b>+3</b><span>MITRE techniques</span></div><div><b>7 → 6</b><span>broken rules left</span></div></div></section>` : ''}`
+  const render = () => {
+    const rows = LISTS[cur]
+    $('.o3-items').innerHTML = rows.map((p, i) => `<button class="o3-item ${i === sel ? 'on' : ''}" role="option" aria-selected="${i === sel}" data-i="${i}"><span><span class="t">${p.t}</span><span class="s">${p.type} · ${p.sub}</span></span><span class="c">${p.c}/5</span></button>`).join('')
+    $('.o3-detail').innerHTML = detail(rows[sel])
+    $$('.o3-item').forEach((b) => b.addEventListener('click', () => { sel = +b.dataset.i; render() }))
+  }
+  $$('[data-o3]').forEach((t) => t.addEventListener('click', () => { cur = t.dataset.o3; sel = 0; $$('[data-o3]').forEach((x) => x.classList.toggle('on', x === t)); render() }))
+  render()
+  show(new URLSearchParams(location.search).get('s') || 'feed')
+</script>
+<style id="optbar-css">.wf-optbar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9999;display:flex;gap:2px;padding:4px;border-radius:12px;background:#111;box-shadow:0 8px 24px rgba(0,0,0,.2);font-family:Inter,system-ui,sans-serif}.wf-optbar a{padding:7px 12px;border-radius:8px;font-size:13px;font-weight:500;color:#bbb;text-decoration:none;white-space:nowrap}.wf-optbar a:hover{color:#fff;background:#2a2a2a}.wf-optbar a.is-on{background:#fff;color:#111}</style><nav class="wf-optbar" aria-label="Options"><a class="" href="../#foryou">All</a><a class="" href="../#foryou-1">Option 1</a><a class="" href="../#foryou-2">Option 2</a><a class="is-on" href="option-2.html">Option 3</a><a class="" href="option-1.html">Option 4</a><a class="" href="option-3.html">Option 5</a></nav></body>
+</html>
