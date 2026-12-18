@@ -1,27 +1,56 @@
 <!doctype html>
-<html lang="en"><!-- wireframes -->
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rethink+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
-    <script>
-      if (location.hash.includes('figmacapture')) {
-        const s = document.createElement('script')
-        s.src = 'https://mcp.figma.com/mcp/html-to-design/capture.js'
-        s.async = true
-        document.head.appendChild(s)
-      }
-    </script>
-    <title>Rilevera · For You options</title>
-    <script type="module" crossorigin src="./assets/index-C8knObnz.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CxVW5IRF.css">
-  </head>
-  <body>
-    <div id="root"></div>
-  </body>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rilevera · Design prototypes</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #f7f7f8; color: #111; }
+  main { max-width: 880px; margin: 0 auto; padding: 72px 32px; }
+  .eyebrow { font-size: 12px; font-weight: 500; color: #6b6b76; letter-spacing: .04em; text-transform: uppercase; }
+  h1 { font-size: 28px; font-weight: 600; margin: 8px 0 8px; }
+  .lead { font-size: 15px; color: #55555f; margin: 0 0 40px; }
+  .list { display: grid; gap: 12px; }
+  a.card { display: flex; align-items: center; gap: 24px; padding: 20px 24px; background: #fff; border: 1px solid #e6e6ea; border-radius: 12px; color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+  a.card:hover { border-color: #c9c9d1; box-shadow: 0 4px 16px rgba(0,0,0,.05); }
+  .body { flex: 1; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  h2 { font-size: 16px; font-weight: 600; margin: 0; }
+  .tag { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: #eef0ff; color: #3b3fb6; }
+  .tag.grey { background: #f0f0f2; color: #55555f; }
+  p { font-size: 14px; color: #55555f; margin: 6px 0 0; line-height: 1.5; }
+  .go { font-size: 13px; font-weight: 500; color: #111; white-space: nowrap; }
+  footer { margin-top: 40px; font-size: 12px; color: #8a8a94; }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Rilevera · Busona</div>
+  <h1>Design prototypes</h1>
+  <p class="lead">Latest work from the weekly product design syncs. Best viewed on desktop.</p>
+
+  <div class="list">
+    <a class="card" href="compare/?rule=PN-2219&amp;compare=1">
+      <div class="body">
+        <div class="row"><h2>Compare versions</h2><span class="tag">Updated 18 Dec</span></div>
+        <p>Pick two versions of a rule and see what changed. Every tab now shows the old version on the left and the new one on the right. The Split / Unified switch on Query and JSON Config is removed.</p>
+      </div>
+      <span class="go">Open →</span>
+    </a>
+
+    <a class="card" href="for-you/">
+      <div class="body">
+        <div class="row"><h2>For You</h2><span class="tag grey">8 Dec</span></div>
+        <p>Five layout options for the For You page: what needs action now, what to review later, and what to do in a spare moment.</p>
+      </div>
+      <span class="go">Open →</span>
+    </a>
+  </div>
+
+  <footer>Prototypes only. Data is sample data.</footer>
+</main>
+</body>
 </html>
